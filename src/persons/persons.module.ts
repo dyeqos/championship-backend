@@ -1,17 +1,15 @@
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
-import { Person, PersonSchema } from 'src/persons/entities/person.entity';
-
+import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from 'src/auth/auth.module';
+
 import { PersonsController } from './persons.controller';
 import { PersonsService } from './persons.service';
+import { Person } from 'src/persons/entities/person.orm-entity';
 
 @Module({
   controllers: [PersonsController],
   providers: [PersonsService],
-  imports: [
-    MongooseModule.forFeature([{ name: Person.name, schema: PersonSchema }]),
-    AuthModule,
-  ],
+  imports: [ConfigModule, TypeOrmModule.forFeature([Person]), AuthModule],
 })
 export class PersonsModule {}

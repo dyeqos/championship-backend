@@ -9,6 +9,10 @@ import { Gender } from 'src/common/enums/gender.enum';
 import { ValidRoles } from 'src/auth/enum/valid-roles.enum';
 import { ParamDomain } from 'src/parameters/enums/param-domain.enum';
 
+import { Parameter as ParameterPg } from 'src/parameters/entities/parameter.orm-entity';
+import { Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -18,6 +22,8 @@ export class AdminService {
     private readonly personModel: Model<Person>,
     @InjectModel(Parameter.name)
     private readonly parameterModel: Model<Parameter>,
+    @InjectRepository(ParameterPg)
+    private readonly parameterRepository: Repository<ParameterPg>,
   ) {}
 
   async seed() {
@@ -64,6 +70,25 @@ export class AdminService {
         domain: ParamDomain.COLOR,
         name: 'Azul',
         description: 'Color azul',
+      },
+    ]);
+
+    await this.parameterRepository.save([
+      {
+        domain: ParamDomain.CHAMPIONSHIP,
+        description: 'Campo deportivo Petofi',
+      },
+      {
+        domain: ParamDomain.CATEGORY,
+        description: 'Senior',
+      },
+      {
+        domain: ParamDomain.COLOR,
+        description: 'Negro',
+      },
+      {
+        domain: ParamDomain.COLOR,
+        description: 'Azul',
       },
     ]);
 

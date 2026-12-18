@@ -1,7 +1,7 @@
 import {
   IsEnum,
-  IsMongoId,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   MaxLength,
   MinLength,
@@ -15,18 +15,18 @@ export class CreateTeamDto {
   name!: string;
 
   @IsNotEmpty()
-  @IsMongoId()
-  personId!: string;
+  @IsNumber()
+  personId!: number;
 
   @IsNotEmpty()
-  @IsMongoId()
-  championshipId!: string;
+  @IsNumber()
+  championshipId!: number;
 
   @IsOptional()
   @IsEnum(TeamState)
   state?: TeamState;
 
   @IsOptional()
-  @IsMongoId()
-  color?: string;
+  @IsNumber()
+  colorId?: number;
 }

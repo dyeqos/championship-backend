@@ -1,14 +1,13 @@
-import { Parameter } from '../entities/parameter.entity';
+import { Parameter } from '../entities/parameter.orm-entity';
 import { ParameterResponse } from '../interfaces/parameter-response.interface';
 
 export class ParameterMapper {
   static paramToResponse(parameter: Parameter): ParameterResponse {
     if (!parameter) return parameter;
     return {
+      value: parameter.value,
       description: parameter.description,
       domain: parameter.domain,
-      id: parameter._id as unknown as string,
-      name: parameter.name,
       isActive: parameter.isActive ?? false,
     };
   }

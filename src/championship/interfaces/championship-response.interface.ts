@@ -1,7 +1,7 @@
 import { ParameterResponse } from 'src/parameters/interfaces/parameter-response.interface';
 
 export interface ChampionshipResponse {
-  id: string;
+  id: number;
   name: ParameterResponse;
   management: number;
   version: number;

@@ -7,8 +7,8 @@ import {
   Param,
   Delete,
   Query,
+  ParseIntPipe,
 } from '@nestjs/common';
-import { ParseMongoIdPipe } from 'src/common/pipes/parse-mongo-id/parse-mongo-id.pipe';
 import { ParametersService } from './parameters.service';
 import { CreateParameterDto } from './dto/create-parameter.dto';
 import { UpdateParameterDto } from './dto/update-parameter.dto';
@@ -39,20 +39,20 @@ export class ParametersController {
   }
 
   @Get()
-  findOne(@Param(':id') id: string) {
-    return this.parametersService.findOne(+id);
+  findOne(@Param(':value', ParseIntPipe) value: number) {
+    return this.parametersService.findOne(value);
   }
 
-  @Patch(':id')
+  @Patch(':value')
   update(
-    @Param('id', ParseMongoIdPipe) id: string,
+    @Param('value', ParseIntPipe) value: number,
     @Body() updateParameterDto: UpdateParameterDto,
   ) {
-    return this.parametersService.update(id, updateParameterDto);
+    return this.parametersService.update(value, updateParameterDto);
   }
 
-  @Delete(':id')
-  remove(@Param('id', ParseMongoIdPipe) id: string) {
-    return this.parametersService.remove(id);
+  @Delete(':value')
+  remove(@Param('value', ParseIntPipe) value: number) {
+    return this.parametersService.remove(value);
   }
 }

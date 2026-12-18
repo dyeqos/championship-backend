@@ -1,16 +1,13 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ParametersService } from './parameters.service';
 import { ParametersController } from './parameters.controller';
-import { MongooseModule } from '@nestjs/mongoose';
-import { Parameter, ParameterSchema } from './entities/parameter.entity';
+import { Parameter } from './entities/parameter.orm-entity';
 
 @Module({
   controllers: [ParametersController],
   providers: [ParametersService],
-  imports: [
-    MongooseModule.forFeature([
-      { name: Parameter.name, schema: ParameterSchema },
-    ]),
-  ],
+  imports: [ConfigModule, TypeOrmModule.forFeature([Parameter])],
 })
 export class ParametersModule {}

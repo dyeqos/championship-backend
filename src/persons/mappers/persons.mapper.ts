@@ -1,11 +1,11 @@
-import { Person } from '../entities/person.entity';
+import { Person } from '../entities/person.orm-entity';
 import { dateToString } from 'src/common/tools/utils/date.util';
 import { PersonResponse } from '../interfaces/person-response.interface';
 
 export class PersonMapper {
   static personToResponse(person: Person): PersonResponse {
     return {
-      id: person._id as unknown as string,
+      id: person.id,
       firstName: person.firstName,
       lastName: person.lastName,
       secondLastName: person.secondLastName,

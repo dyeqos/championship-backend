@@ -1,20 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ChampionshipService } from './championship.service';
 import { ChampionshipController } from './championship.controller';
-import {
-  Championship,
-  ChampionshipSchema,
-} from './entities/championship.entity';
+import { Championship } from './entities/championship.orm-entity';
 
 @Module({
-  imports: [
-    ConfigModule,
-    MongooseModule.forFeature([
-      { name: Championship.name, schema: ChampionshipSchema },
-    ]),
-  ],
+  imports: [ConfigModule, TypeOrmModule.forFeature([Championship])],
   controllers: [ChampionshipController],
   providers: [ChampionshipService],
 })

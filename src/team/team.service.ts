@@ -3,50 +3,57 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { FilterQuery, Model, Types } from 'mongoose';
-import { Team } from './entities/team.entity';
-import { Person } from 'src/persons/entities/person.entity';
-import { Championship } from '../championship/entities/championship.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Team } from './entities/team.orm-entity';
+import { TeamMapper } from './mappers/team.mapper';
+import { Person } from 'src/persons/entities/person.orm-entity';
+import { Championship } from '../championship/entities/championship.orm-entity';
 import { ChampionshipState } from '../championship/enums/championshipState.enum';
+import { State } from 'src/common/enums/state.enum';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
-import { TeamMapper } from './mappers/team.mapper';
 import { FilterTeamDto } from './dto/filter-team.dto';
 
 @Injectable()
 export class TeamService {
   constructor(
-    @InjectModel(Team.name)
-    private readonly teamModel: Model<Team>,
-    @InjectModel(Championship.name)
-    private readonly championshipModel: Model<Championship>,
-    @InjectModel(Person.name)
-    private readonly personModel: Model<Person>,
+    @InjectRepository(Team)
+    private readonly teamRepository: Repository<Team>,
+    @InjectRepository(Championship)
+    private readonly championshipRepository: Repository<Championship>,
+    @InjectRepository(Person)
+    private readonly personRepository: Repository<Person>,
   ) {}
 
   async create(createTeamDto: CreateTeamDto) {
-    console.log(createTeamDto);
-    const { championshipId, personId, ...teamData } = createTeamDto;
-    const championshipEntity = await this.championshipModel
-      .findById(championshipId)
-      .exec();
+    const { championshipId, personId, colorId, ...teamData } = createTeamDto;
+
+    const championshipEntity = await this.championshipRepository.findOne({
+      where: { id: championshipId, audState: State.ACTIVE },
+    });
+
     if (!championshipEntity)
       throw new BadRequestException('El campeonato no existe');
+
     if (championshipEntity.state != ChampionshipState.DRAFT)
-      throw new BadRequestException('El campeonato esta en curso o finalizado');
-    const personEntity = await this.personModel.findById(personId).exec();
+      throw new BadRequestException('El campeonato está en curso o finalizado');
+
+    const personEntity = await this.personRepository.findOne({
+      where: { id: personId, audState: State.ACTIVE },
+    });
+
     if (!personEntity) throw new BadRequestException('El usuario no existe');
+
     try {
-      const teamEntity = await new this.teamModel({
+      const teamEntity = this.teamRepository.create({
         ...teamData,
         teamUser: personEntity,
         championship: championshipEntity,
-      }).save();
-      return this.teamModel
-        .findById(teamEntity.id)
-        .populate('teamUser championship')
-        .exec();
+        color: colorId != null ? { value: colorId } : null,
+      });
+      const savedTeam = await this.teamRepository.save(teamEntity);
+      return TeamMapper.TeamMapper(savedTeam);
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException('Error al registrar el equipo');
@@ -55,46 +62,40 @@ export class TeamService {
 
   async findAll(params: FilterTeamDto) {
     const { championshipId, state, management } = params;
-    const teamFilter: FilterQuery<Team> = {};
-    // const teamFilter: Record<string, any> = {};
+    const query = this.teamRepository
+      .createQueryBuilder('team')
+      .leftJoinAndSelect('team.teamUser', 'teamUser')
+      .leftJoinAndSelect('team.championship', 'championship')
+      .leftJoinAndSelect('team.color', 'color')
+      .where('team.audState = :audState', { audState: State.ACTIVE });
 
-    if (championshipId || (management !== undefined && management !== null)) {
-      const championshipFilter: FilterQuery<Championship> = {};
-      if (championshipId) {
-        championshipFilter._id = new Types.ObjectId(championshipId);
-      }
-      if (management !== undefined && management !== null) {
-        championshipFilter.management = management;
-      }
-
-      const championships = await this.championshipModel
-        .find(championshipFilter)
-        .select('_id')
-        .lean()
-        .exec();
-      teamFilter.championship = {
-        $in: championships.map((championship) => championship._id),
-      };
+    if (championshipId != null) {
+      query.andWhere('championship.id = :championshipId', { championshipId });
     }
 
-    if (state) {
-      teamFilter.state = state;
+    if (management != null) {
+      query.andWhere('championship.management = :management', { management });
     }
 
-    const teams = await this.teamModel
-      .find(teamFilter)
-      .populate('teamUser championship')
-      .exec();
+    if (state != null) {
+      query.andWhere('team.state = :state', { state });
+    }
+
+    const teams = await query.getMany();
+
     return TeamMapper.TeamListToResponse(teams);
   }
 
-  async findTeamsByChampionship(championshipId: string) {
-    const championship = new Types.ObjectId(championshipId);
-    const teams = await this.teamModel
-      .find({ championship })
-      .populate('teamUser championship')
-      .exec();
-    return teams;
+  async findTeamsByChampionship(championshipId: number) {
+    const teams = await this.teamRepository
+      .createQueryBuilder('team')
+      .leftJoinAndSelect('team.teamUser', 'teamUser')
+      .leftJoinAndSelect('team.championship', 'championship')
+      .leftJoinAndSelect('team.color', 'color')
+      .where('team.championship = :championshipId', { championshipId })
+      .andWhere('team.audState = :audState', { audState: State.ACTIVE })
+      .getMany();
+    return TeamMapper.TeamListToResponse(teams);
   }
 
   findOne(id: number) {

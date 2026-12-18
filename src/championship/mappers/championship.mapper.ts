@@ -1,4 +1,4 @@
-import { Championship } from '../entities/championship.entity';
+import { Championship } from '../entities/championship.orm-entity';
 import { ParameterMapper } from 'src/parameters/mappers/parameter.mapper';
 import {
   dateToString,
@@ -14,7 +14,7 @@ export class ChampionshipMapper {
     championship: Championship,
   ): ChampionshipResponse {
     const {
-      _id,
+      id,
       category,
       dateEnd,
       dateInit,
@@ -26,7 +26,7 @@ export class ChampionshipMapper {
       state,
     } = championship;
     return {
-      id: _id as unknown as string,
+      id: id,
       category: ParameterMapper.paramToResponse(category),
       dateEnd: dateToString(dateEnd),
       dateInit: dateToString(dateInit),
@@ -38,7 +38,7 @@ export class ChampionshipMapper {
       version: version,
       tags: [
         gender == Gender.MALE ? 'Hombres' : 'Mujeres',
-        category.name,
+        category.description,
         'v. ' + management + '-' + numberToRoman(version),
       ],
       progress:

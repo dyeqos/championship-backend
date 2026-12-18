@@ -4,10 +4,10 @@ import { ChampionshipResponse } from 'src/championship/interfaces/championship-r
 import { ParameterResponse } from 'src/parameters/interfaces/parameter-response.interface';
 
 export interface TeamResponse {
-  id: string;
+  id: number;
   name: string;
   teamUser: PersonResponse;
-  championship: ChampionshipResponse;
+  championship: ChampionshipResponse | null;
   color: ParameterResponse | null;
   state: TeamState;
 }

@@ -1,0 +1,64 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+import { Parameter } from 'src/parameters/entities/parameter.orm-entity';
+import { State } from 'src/common/enums/state.enum';
+import { Gender } from 'src/common/enums/gender.enum';
+import { ChampionshipState } from '../enums/championshipState.enum';
+
+@Entity({ name: 'championships' })
+export class Championship {
+  @PrimaryGeneratedColumn({ type: 'integer' })
+  id!: number;
+
+  @ManyToOne(() => Parameter, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'name', referencedColumnName: 'value' })
+  name!: Parameter;
+
+  @ManyToOne(() => Parameter, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'category', referencedColumnName: 'value' })
+  category!: Parameter;
+
+  @Column({ type: 'integer' })
+  management!: number;
+
+  @Column({ type: 'integer' })
+  version!: number;
+
+  @Column({ type: 'smallint' })
+  gender!: Gender;
+
+  @Column({ type: 'timestamptz' })
+  dateInit!: Date;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  dateEnd?: Date | null;
+
+  @Column({ type: 'smallint', default: ChampionshipState.DRAFT })
+  state!: ChampionshipState;
+
+  @Column({ type: 'integer', default: 0 })
+  totalTeams!: number;
+
+  @Column({ type: 'smallint', default: State.ACTIVE })
+  audState!: State;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt!: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt!: Date;
+}

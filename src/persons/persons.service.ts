@@ -3,47 +3,57 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Person } from 'src/persons/entities/person.entity';
-import { PersonMapper } from './mappers/perons.mapper';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Person } from 'src/persons/entities/person.orm-entity';
+import { PersonMapper } from './mappers/persons.mapper';
+import { State } from 'src/common/enums/state.enum';
 import { CreatePersonDto } from './dto/create-person.dto';
 import { UpdatePersonDto } from './dto/update-person.dto';
 
 @Injectable()
 export class PersonsService {
   constructor(
-    @InjectModel(Person.name)
-    private readonly personModel: Model<Person>,
+    @InjectRepository(Person)
+    private readonly personRepository: Repository<Person>,
   ) {}
 
   async create(createUserDto: CreatePersonDto) {
     await this.validateUser(createUserDto.numberIdentifier);
-    const person = await new this.personModel(createUserDto).save();
+    const person = this.personRepository.create(createUserDto);
+    await this.personRepository.save(person);
     return PersonMapper.personToResponse(person);
   }
 
-  async findOne(id: string) {
-    const person = await this.personModel.findById(id).exec();
+  async findOne(id: number) {
+    const person = await this.personRepository.findOne({
+      where: { id, audState: State.ACTIVE },
+    });
     if (!person) throw new NotFoundException('Persona no encontrada');
     return PersonMapper.personToResponse(person);
   }
 
   async findByNumberIdentifier(numberIdentifier: number) {
-    const person = await this.personModel.findOne({ numberIdentifier }).exec();
+    const person = await this.personRepository.findOne({
+      where: { numberIdentifier, audState: State.ACTIVE },
+    });
     if (!person) throw new NotFoundException('Persona no encontrada');
     return PersonMapper.personToResponse(person);
   }
 
-  async update(id: string, updatePersonDto: UpdatePersonDto) {
-    await this.personModel.findByIdAndUpdate(id, updatePersonDto).exec();
-    const person = await this.personModel.findById(id).exec();
+  async update(id: number, updatePersonDto: UpdatePersonDto) {
+    await this.personRepository.update(id, updatePersonDto);
+    const person = await this.personRepository.findOne({
+      where: { id, audState: State.ACTIVE },
+    });
     if (!person) throw new NotFoundException('Persona no encontrada');
     return PersonMapper.personToResponse(person);
   }
 
   private async validateUser(numberIdentifier: number) {
-    const person = await this.personModel.findOne({ numberIdentifier }).exec();
+    const person = await this.personRepository.findOne({
+      where: { numberIdentifier, audState: State.ACTIVE },
+    });
     if (person)
       throw new BadRequestException('Número de identificación ya registrado');
   }

@@ -1,19 +1,19 @@
 import {
   IsEnum,
-  IsMongoId,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   Matches,
+  Min,
 } from 'class-validator';
 import { stringDateRegex } from 'src/common/constants/regex.constant';
 import { ChampionshipState } from '../enums/championshipState.enum';
 import { Gender } from 'src/common/enums/gender.enum';
 
 export class CreateChampionshipDto {
-  @IsMongoId()
-  @IsNotEmpty()
-  name!: string;
+  @IsNumber()
+  @Min(1)
+  name!: number;
 
   @IsNotEmpty()
   @IsNumber()
@@ -23,9 +23,9 @@ export class CreateChampionshipDto {
   @IsNumber()
   version?: number;
 
-  @IsNotEmpty()
-  @IsMongoId()
-  category!: string;
+  @IsNumber()
+  @Min(1)
+  category!: number;
 
   @IsNotEmpty()
   @IsEnum(Gender)

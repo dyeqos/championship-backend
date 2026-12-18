@@ -1,5 +1,5 @@
-import { PersonMapper } from 'src/persons/mappers/perons.mapper';
-import { Team } from '../entities/team.entity';
+import { PersonMapper } from 'src/persons/mappers/persons.mapper';
+import { Team } from '../entities/team.orm-entity';
 import { TeamResponse } from '../interfaces/team-response.interface';
 import { ChampionshipMapper } from 'src/championship/mappers/championship.mapper';
 import { ParameterMapper } from 'src/parameters/mappers/parameter.mapper';
@@ -7,7 +7,7 @@ import { ParameterMapper } from 'src/parameters/mappers/parameter.mapper';
 export class TeamMapper {
   static TeamMapper(team: Team): TeamResponse {
     return {
-      id: team._id as unknown as string,
+      id: team.id,
       name: team.name,
       teamUser: PersonMapper.personToResponse(team.teamUser),
       championship: ChampionshipMapper.championshipToResponse(

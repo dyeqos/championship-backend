@@ -8,6 +8,9 @@ import {
   Parameter,
   ParameterSchema,
 } from 'src/parameters/entities/parameter.entity';
+import { Parameter as ParameterPg } from 'src/parameters/entities/parameter.orm-entity';
+import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
 @Module({
   imports: [
@@ -16,6 +19,8 @@ import {
       { name: Person.name, schema: PersonSchema },
       { name: Parameter.name, schema: ParameterSchema },
     ]),
+    ConfigModule,
+    TypeOrmModule.forFeature([ParameterPg]),
   ],
   controllers: [AdminController],
   providers: [AdminService],

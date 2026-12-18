@@ -1,7 +1,6 @@
 export interface ParameterResponse {
-  id: string;
+  value: number;
   domain: string;
-  name: string;
   isActive: boolean;
   description: string;
 }

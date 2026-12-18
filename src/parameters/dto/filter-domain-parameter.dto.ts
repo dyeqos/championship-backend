@@ -1,7 +1,8 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsEnum, IsNotEmpty } from 'class-validator';
+import { ParamDomain } from '../enums/param-domain.enum';
 
 export class FilterDomainParameterDto {
   @IsNotEmpty()
-  @IsString()
-  domain: string;
+  @IsEnum(ParamDomain)
+  domain!: ParamDomain;
 }

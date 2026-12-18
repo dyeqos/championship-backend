@@ -7,9 +7,9 @@ import {
   Param,
   Delete,
   Query,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { ChampionshipService } from './championship.service';
-import { ParseMongoIdPipe } from 'src/common/pipes/parse-mongo-id/parse-mongo-id.pipe';
 import { CreateChampionshipDto } from './dto/create-championship.dto';
 import { UpdateChampionshipDto } from './dto/update-championship.dto';
 import { ChampionshipResponse } from './interfaces/championship-response.interface';
@@ -33,21 +33,21 @@ export class ChampionshipController {
 
   @Get(':id')
   findOne(
-    @Param('id', ParseMongoIdPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
   ): Promise<ChampionshipResponse> {
     return this.championshipService.findOne(id);
   }
 
   @Patch(':id')
   update(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updateChampionshipDto: UpdateChampionshipDto,
   ) {
-    return this.championshipService.update(+id, updateChampionshipDto);
+    return this.championshipService.update(id, updateChampionshipDto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.championshipService.remove(+id);
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.championshipService.remove(id);
   }
 }

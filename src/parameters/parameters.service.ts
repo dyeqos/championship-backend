@@ -3,9 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { FilterQuery, Model } from 'mongoose';
-import { Parameter } from './entities/parameter.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Parameter } from './entities/parameter.orm-entity';
 import { DomainMapper } from './mappers/domain.mapper';
 import { ParameterMapper } from './mappers/parameter.mapper';
 import { State } from '../common/enums/state.enum';
@@ -18,25 +18,42 @@ import { ParameterResponse } from './interfaces/parameter-response.interface';
 @Injectable()
 export class ParametersService {
   constructor(
-    @InjectModel(Parameter.name)
-    private readonly parameterModel: Model<Parameter>,
+    @InjectRepository(Parameter)
+    private readonly parameterRepository: Repository<Parameter>,
   ) {}
 
   async create(
     createParameterDto: CreateParameterDto,
   ): Promise<ParameterResponse> {
     //Validar que el parametro no exista el mismo value en un dominio
-    const { name, domain } = createParameterDto;
-    const param = await this.parameterModel.findOne({ name, domain }).exec();
+    const { description, domain } = createParameterDto;
+    // const param = await this.parameterModel.findOne({ name, domain }).exec();
+    const param = await this.parameterRepository
+      .createQueryBuilder('param')
+      .where('UPPER(param.description) = :description', {
+        description: description.toUpperCase(),
+      })
+      .andWhere('param.domain = :domain', { domain })
+      .andWhere('param.audState = :audState', { audState: State.ACTIVE })
+      .getOne();
     if (param) {
-      throw new BadRequestException('El parametro ya se encuentra registrado');
+      throw new BadRequestException('El parámetro ya se encuentra registrado');
     }
-    const parameter = await new this.parameterModel(createParameterDto).save();
+
+    // const parameter = await new this.parameterModel(createParameterDto).save();
+    const parameter = this.parameterRepository.create({
+      ...createParameterDto,
+    });
+    await this.parameterRepository.save(parameter);
     return ParameterMapper.paramToResponse(parameter);
   }
 
   async findAll(): Promise<ParameterResponse[]> {
-    const parameter = await this.parameterModel.find().exec();
+    // const parameter = await this.parameterModel.find().exec();
+    const parameter = await this.parameterRepository.find({
+      where: { audState: State.ACTIVE },
+    });
+
     return ParameterMapper.paramListToResponse(parameter);
   }
 
@@ -47,10 +64,10 @@ export class ParametersService {
   async findForDomain(
     filterForDomain: FilterDomainParameterDto,
   ): Promise<ParameterResponse[]> {
-    const mongoFilter: FilterQuery<Parameter> = {
-      domain: filterForDomain.domain.toUpperCase(),
-    };
-    const parameters = await this.parameterModel.find(mongoFilter).exec();
+    const parameters = await this.parameterRepository.find({
+      where: { domain: filterForDomain.domain, audState: State.ACTIVE },
+    });
+
     if (!parameters || parameters.length === 0) {
       throw new NotFoundException(
         `parameter with domain: ${filterForDomain.domain} not found`,
@@ -63,19 +80,36 @@ export class ParametersService {
     return DomainMapper.domainToValueDescription();
   }
 
-  async remove(id: string): Promise<ParameterResponse> {
-    const deleted = await this.parameterModel.findByIdAndUpdate(id, {
-      audState: State.DELETE,
+  async remove(value: number): Promise<ParameterResponse> {
+    const parameter = await this.parameterRepository.findOneBy({
+      value,
+      audState: State.ACTIVE,
     });
-    if (!deleted)
-      throw new NotFoundException(`Parameter with id ${id} not found`);
-    return ParameterMapper.paramToResponse(deleted);
+
+    if (!parameter) {
+      throw new NotFoundException(`Parameter with id ${value} not found`);
+    }
+    parameter.audState = State.DELETE;
+
+    const updated = await this.parameterRepository.save(parameter);
+
+    return ParameterMapper.paramToResponse(updated);
   }
 
-  async update(id: string, paramDto: UpdateParameterDto) {
-    const updated = await this.parameterModel.findByIdAndUpdate(id, paramDto);
-    if (!updated)
-      throw new NotFoundException(`Parameter with id ${id} not found`);
+  async update(value: number, paramDto: UpdateParameterDto) {
+    const parameter = await this.parameterRepository.findOneBy({
+      value,
+      audState: State.ACTIVE,
+    });
+
+    if (!parameter) {
+      throw new NotFoundException(`Parameter with id ${value} not found`);
+    }
+
+    const updated = await this.parameterRepository.save(
+      this.parameterRepository.merge(parameter, paramDto),
+    );
+
     return ParameterMapper.paramToResponse(updated);
   }
 }
