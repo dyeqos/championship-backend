@@ -1,0 +1,5 @@
+export enum TieResolution {
+  DRAW = 'DRAW',
+  PENALTIES = 'PENALTIES',
+  EXTRA_TIME_PENALTIES = 'EXTRA_TIME_PENALTIES',
+}

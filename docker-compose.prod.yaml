@@ -10,8 +10,6 @@ services:
     restart: unless-stopped # reiniciar el contenedor si se detiene
 
     depends_on:
-      mongo-db:
-        condition: service_healthy
       postgres:
         condition: service_healthy
 
@@ -22,32 +20,11 @@ services:
       NODE_ENV: production
       PORT: ${PORT}
       JWT_SECRET: ${JWT_SECRET}
-      MONGO_DB: ${MONGO_DB}
-      NAME_DB: ${NAME_DB}
-      SOURCE_DB: ${SOURCE_DB}
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
-
-  mongo-db:
-    image: mongo:8
-    container_name: mongo-championship
-    restart: unless-stopped
-    ports:
-      - 27017:27017
-    environment:
-      MONGO_INITDB_DATABASE: championship-db
-      MONGO_INITDB_ROOT_USERNAME: dcalvi
-      MONGO_INITDB_ROOT_PASSWORD: 123456
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
   postgres:
     image: postgres:18-alpine3.24
@@ -66,6 +43,3 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
-volumes:
-  mongo_data:

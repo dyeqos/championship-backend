@@ -1,4 +1,4 @@
-import { User } from 'src/users/entities/user.entity';
+import { User } from 'src/users/entities/user.orm-entity';
 
 export class AuthMapper {
   static authToResponse(user: User) {

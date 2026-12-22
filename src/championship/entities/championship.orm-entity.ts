@@ -50,8 +50,20 @@ export class Championship {
   @Column({ type: 'smallint', default: ChampionshipState.DRAFT })
   state!: ChampionshipState;
 
+  @Column({ type: 'integer', default: 2 })
+  minTeams!: number;
+
+  @Column({ type: 'integer', nullable: true })
+  maxTeams?: number | null;
+
   @Column({ type: 'integer', default: 0 })
   totalTeams!: number;
+
+  @Column({ type: 'boolean', default: true })
+  allowRescheduling!: boolean;
+
+  @Column({ type: 'integer', default: 1 })
+  maxMatchesPerDay!: number;
 
   @Column({ type: 'smallint', default: State.ACTIVE })
   audState!: State;

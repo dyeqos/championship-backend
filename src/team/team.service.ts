@@ -61,6 +61,11 @@ export class TeamService {
   }
 
   async findAll(params: FilterTeamDto) {
+    console.log(
+      '%csrc\team\team.service.ts:64 params',
+      'color: #007acc;',
+      params,
+    );
     const { championshipId, state, management } = params;
     const query = this.teamRepository
       .createQueryBuilder('team')

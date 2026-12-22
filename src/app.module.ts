@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ChampionshipModule } from './championship/championship.module';
+import { ChampionshipStagesModule } from './championship-stages/championship-stages.module';
 import { ParametersModule } from './parameters/parameters.module';
 import { CommonModule } from './common/common.module';
 import { PlayersModule } from './players/players.module';
@@ -11,18 +11,12 @@ import { AuthModule } from './auth/auth.module';
 import { TeamModule } from './team/team.module';
 import { PersonsModule } from './persons/persons.module';
 import { AdminModule } from './admin/admin.module';
-import { envConfiguration } from './common/config/env.config';
 import { JoiValidationSchema } from './common/tools/validations/joi.validation';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
-      load: [envConfiguration],
       validationSchema: JoiValidationSchema,
-    }),
-    MongooseModule.forRoot(process.env.MONGO_DB!, {
-      dbName: process.env.NAME_DB!,
-      authSource: process.env.SOURCE_DB!,
     }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -35,18 +29,19 @@ import { JoiValidationSchema } from './common/tools/validations/joi.validation';
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_NAME'),
         autoLoadEntities: true,
-        synchronize: true,
+        synchronize: false,
       }),
     }),
+    AdminModule,
+    AuthModule,
     ChampionshipModule,
+    ChampionshipStagesModule,
     CommonModule,
     ParametersModule,
-    PlayersModule,
-    UsersModule,
-    AuthModule,
-    TeamModule,
-    AdminModule,
     PersonsModule,
+    PlayersModule,
+    TeamModule,
+    UsersModule,
   ],
 })
 export class AppModule {}

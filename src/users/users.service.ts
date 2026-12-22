@@ -3,38 +3,44 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Person } from 'src/persons/entities/person.entity';
-import { User } from './entities/user.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { encryptPassword } from 'src/common/tools/utils/encrypt.util';
+import { Person } from 'src/persons/entities/person.orm-entity';
+import { User } from './entities/user.orm-entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { encryptPassword } from 'src/common/tools/utils/encrypt.util';
-import { CreateUser } from './interfaces/create-user-response.interface';
 import { UserMapper } from './mappers/user.mapper';
+import { State } from 'src/common/enums/state.enum';
+import { CreateUser } from './interfaces/create-user-response.interface';
 
 @Injectable()
 export class UsersService {
   constructor(
-    @InjectModel(Person.name)
-    private readonly personModel: Model<Person>,
-    @InjectModel(User.name)
-    private readonly userModel: Model<User>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    @InjectRepository(Person)
+    private readonly personRepository: Repository<Person>,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<CreateUser> {
     const { email, password, ...personData } = createUserDto;
     await this.validateUser(personData.numberIdentifier, email);
     try {
-      const person = await new this.personModel(personData).save();
+      const person = this.personRepository.create(personData);
+      await this.personRepository.save(person);
+
       const userData = {
         email: email.toLowerCase(),
         password: encryptPassword(password),
-        person: person._id,
+        person: { id: person.id },
       };
-      const user = await new this.userModel(userData).save();
-      if (user) return { isCreated: true };
-      return { isCreated: true };
+      const user = this.userRepository.create(userData);
+
+      await this.userRepository.save(user);
+
+      if (user?.id) return { isCreated: true };
+      return { isCreated: false };
     } catch (error) {
       console.error(error);
       throw new InternalServerErrorException('Revise los logs');
@@ -42,19 +48,25 @@ export class UsersService {
   }
 
   private async validateUser(numberIdentifier: number, email: string) {
-    const person = await this.personModel.findOne({ numberIdentifier }).exec();
+    const person = await this.personRepository.findOne({
+      where: { numberIdentifier, audState: State.ACTIVE },
+    });
     if (person)
       throw new BadRequestException('Número de identificación ya registrado');
     await this.validateEmailNotDuplicated(email);
   }
 
   private async validateEmailNotDuplicated(email: string) {
-    const user = await this.userModel.findOne({ email }).exec();
+    const user = await this.userRepository.findOne({
+      where: { email, audState: State.ACTIVE },
+    });
     if (user) throw new BadRequestException('Email ya registrado');
   }
 
   async findAll() {
-    const persons = await this.userModel.find();
+    const persons = await this.userRepository.find({
+      where: { audState: State.ACTIVE },
+    });
     return UserMapper.userListToResponse(persons);
   }
 

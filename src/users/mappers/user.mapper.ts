@@ -1,12 +1,12 @@
-import { User } from '../entities/user.entity';
+import { User } from '../entities/user.orm-entity';
 import { dateToString, getAge } from '../../common/tools/utils/date.util';
 import { UserResponse } from '../interfaces/user-response.interface';
 
 export class UserMapper {
   static userToResponse(user: User): UserResponse {
-    const birthdate = user.person?.birthdate;
+    const birthdate = user.person.birthdate;
     return {
-      id: user._id as unknown as string,
+      id: user.id,
       fullName: user.person
         ? [
             user.person.firstName,

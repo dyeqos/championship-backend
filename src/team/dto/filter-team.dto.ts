@@ -1,11 +1,12 @@
-import { IsEnum, IsMongoId, IsNumber, IsOptional } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional } from 'class-validator';
 import { TeamState } from '../enums/team-state.enum';
 import { Type } from 'class-transformer';
 
 export class FilterTeamDto {
   @IsOptional()
-  @IsMongoId()
-  championshipId?: string | null;
+  @Type(() => Number)
+  @IsNumber()
+  championshipId?: number | null;
 
   @IsOptional()
   @Type(() => Number)

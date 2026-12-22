@@ -1,17 +1,18 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectModel } from '@nestjs/mongoose';
 import { PassportStrategy } from '@nestjs/passport';
-import { Model } from 'mongoose';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { User } from 'src/users/entities/user.entity';
+import { User } from 'src/users/entities/user.orm-entity';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import { State } from 'src/common/enums/state.enum';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
-    @InjectModel(User.name)
-    private readonly userModel: Model<User>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
     configService: ConfigService,
   ) {
     super({
@@ -22,7 +23,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: JwtPayload): Promise<User> {
     const { email } = payload;
-    const user = await this.userModel.findOne({ email });
+    const user = await this.userRepository.findOne({
+      where: { email, audState: State.ACTIVE },
+    });
     if (!user) throw new UnauthorizedException('Token no válido');
     return user;
   }
