@@ -14,6 +14,7 @@ import { UpdateParameterDto } from './dto/update-parameter.dto';
 import { FilterDomainParameterDto } from './dto/filter-domain-parameter.dto';
 import { ValueDescription } from './interfaces/value-description.interface';
 import { ParameterResponse } from './interfaces/parameter-response.interface';
+import { ParamDomain } from './enums/param-domain.enum';
 
 @Injectable()
 export class ParametersService {
@@ -111,5 +112,25 @@ export class ParametersService {
     );
 
     return ParameterMapper.paramToResponse(updated);
+  }
+
+  async getValidParameter(
+    value: number,
+    domain: ParamDomain,
+  ): Promise<Parameter> {
+    const parameter = await this.parameterRepository.findOneBy({
+      value,
+      domain,
+      isActive: true,
+      audState: State.ACTIVE,
+    });
+
+    if (!parameter) {
+      throw new BadRequestException(
+        `El parámetro ${value} no existe, está inactivo o no pertenece al dominio ${domain}.`,
+      );
+    }
+
+    return parameter;
   }
 }

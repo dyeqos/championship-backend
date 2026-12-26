@@ -3,6 +3,7 @@ import {
   IsNotEmpty,
   IsNumber,
   IsOptional,
+  IsTimeZone,
   Matches,
   Min,
 } from 'class-validator';
@@ -10,7 +11,7 @@ import {
   IsDateAfterOrEqual,
   IsGreaterThanOrEqual,
 } from 'src/common/decorators';
-import { stringDateRegex } from 'src/common/constants/regex.constant';
+import { isoDateRegex } from 'src/common/constants/regex.constant';
 import { ChampionshipState } from '../enums/championshipState.enum';
 import { Gender } from 'src/common/enums/gender.enum';
 
@@ -36,14 +37,14 @@ export class CreateChampionshipDto {
   gender!: Gender;
 
   @IsNotEmpty()
-  @Matches(stringDateRegex, {
-    message: 'Formato inválido, debe ser DD/MM/AAAA',
+  @Matches(isoDateRegex, {
+    message: 'Formato inválido, debe ser AAAA-MM-DD',
   })
   dateInit!: string;
 
   @IsOptional()
-  @Matches(stringDateRegex, {
-    message: 'Formato inválido, debe ser DD/MM/YYYY',
+  @Matches(isoDateRegex, {
+    message: 'Formato inválido, debe ser AAAA-MM-DD',
   })
   @IsDateAfterOrEqual('dateInit', {
     message:
@@ -64,5 +65,6 @@ export class CreateChampionshipDto {
   state?: ChampionshipState;
 
   @IsOptional()
+  @IsTimeZone()
   timezone?: string;
 }

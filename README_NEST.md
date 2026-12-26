@@ -1,7 +1,7 @@
 # Ejecutar en desarrollo
 
 ```MODULO COMPLETO CON CONTROLLER SERVICE ETC
-nest g res [name] --no-spec
+pnpm exec nest g res [name] --no-spec
 ```
 
 ```MODULO simple

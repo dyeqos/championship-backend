@@ -1,11 +1,9 @@
 import {
   registerDecorator,
-  ValidationOptions,
   ValidationArguments,
+  ValidationOptions,
 } from 'class-validator';
-import { parse, isAfter, isEqual, isValid } from 'date-fns';
-
-const DATE_FORMAT = 'dd/MM/yyyy';
+import { parseISO, isValid, isEqual, isAfter } from 'date-fns';
 
 export function IsDateAfterOrEqual(
   property: string,
@@ -20,7 +18,6 @@ export function IsDateAfterOrEqual(
       options: validationOptions,
       validator: {
         validate(value: any, args: ValidationArguments) {
-          // Si no viene el valor, no validamos aquí (deja que @IsOptional actúe)
           if (value === undefined || value === null) return true;
 
           const relatedPropertyName = args.constraints[0] as string;
@@ -28,7 +25,6 @@ export function IsDateAfterOrEqual(
             args.object as Record<string, unknown>
           )[relatedPropertyName];
 
-          // Si la fecha de inicio no existe o es inválida, no bloqueamos
           if (
             !relatedValue ||
             typeof value !== 'string' ||
@@ -37,8 +33,8 @@ export function IsDateAfterOrEqual(
             return true;
           }
 
-          const dateValue = parse(value, DATE_FORMAT, new Date());
-          const relatedDate = parse(relatedValue, DATE_FORMAT, new Date());
+          const dateValue = parseISO(value);
+          const relatedDate = parseISO(relatedValue);
 
           if (!isValid(dateValue) || !isValid(relatedDate)) return true;
 

@@ -12,6 +12,14 @@ import { TeamModule } from './team/team.module';
 import { PersonsModule } from './persons/persons.module';
 import { AdminModule } from './admin/admin.module';
 import { JoiValidationSchema } from './common/tools/validations/joi.validation';
+import { ChampionshipSchedulesModule } from './championship-schedules/championship-schedules.module';
+import { VenuesModule } from './venues/venues.module';
+import { ChampionshipVenuesModule } from './championship-venues/championship-venues.module';
+import { StageQualificationModule } from './stage-qualification/stage-qualification.module';
+import { StageTiebreakRulesModule } from './stage-tiebreak-rules/stage-tiebreak-rules.module';
+import { MatchesModule } from './matches/matches.module';
+import { FixtureGenerationsModule } from './fixture-generations/fixture-generations.module';
+import { MatchReschedulesModule } from './match-reschedules/match-reschedules.module';
 
 @Module({
   imports: [
@@ -29,7 +37,7 @@ import { JoiValidationSchema } from './common/tools/validations/joi.validation';
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_NAME'),
         autoLoadEntities: true,
-        synchronize: false,
+        synchronize: true,
       }),
     }),
     AdminModule,
@@ -42,6 +50,14 @@ import { JoiValidationSchema } from './common/tools/validations/joi.validation';
     PlayersModule,
     TeamModule,
     UsersModule,
+    ChampionshipSchedulesModule,
+    VenuesModule,
+    ChampionshipVenuesModule,
+    StageQualificationModule,
+    StageTiebreakRulesModule,
+    MatchesModule,
+    FixtureGenerationsModule,
+    MatchReschedulesModule,
   ],
 })
 export class AppModule {}

@@ -65,6 +65,9 @@ export class Championship {
   @Column({ type: 'integer', default: 1 })
   maxMatchesPerDay!: number;
 
+  @Column({ type: 'varchar', length: 64, default: 'America/La_Paz' })
+  timezone!: string;
+
   @Column({ type: 'smallint', default: State.ACTIVE })
   audState!: State;
 

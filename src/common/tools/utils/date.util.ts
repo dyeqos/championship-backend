@@ -3,11 +3,13 @@ import {
   isAfter,
   isBefore,
   isEqual,
-  parse,
   isValid,
   format,
   differenceInMilliseconds,
+  parseISO,
+  startOfDay,
 } from 'date-fns';
+import { DATE_FORMAT } from 'src/common/constants/format.constant';
 
 type DateInput = Date | string;
 
@@ -15,7 +17,7 @@ const toDate = (value: DateInput): Date => {
   if (value instanceof Date) {
     return value;
   }
-  const date = parse(value, 'dd/MM/yyyy', new Date());
+  const date = parseISO(value);
   if (!isValid(date)) {
     throw new Error(`Fecha inválida: ${value}`);
   }
@@ -36,6 +38,17 @@ export const isDateBefore = (date1: DateInput, date2: DateInput): boolean => {
   return isBefore(toDate(date1), toDate(date2));
 };
 
+export const isDateBeforeDay = (
+  date1: DateInput,
+  date2: DateInput,
+): boolean => {
+  return isBefore(startOfDay(toDate(date1)), startOfDay(toDate(date2)));
+};
+
+export const isDateBeforeToday = (date: DateInput): boolean => {
+  return isDateBeforeDay(date, new Date());
+};
+
 export const isSameDate = (date1: DateInput, date2: DateInput): boolean => {
   return isEqual(toDate(date1), toDate(date2));
 };
@@ -50,9 +63,10 @@ export const isDateBetween = (
   return !isBefore(d, toDate(start)) && !isAfter(d, toDate(end));
 };
 
-export const dateToString = (value?: Date | null): string | null => {
+export const dateToString = (value?: Date | null | string): string | null => {
   if (!value) return null;
-  return format(toDate(value), 'dd/MM/yyyy');
+  if (typeof value === 'string') return value;
+  return format(value, DATE_FORMAT);
 };
 
 export const stringToDate = (value: string | null): Date | null => {

@@ -9,5 +9,6 @@ import { Parameter } from './entities/parameter.orm-entity';
   controllers: [ParametersController],
   providers: [ParametersService],
   imports: [ConfigModule, TypeOrmModule.forFeature([Parameter])],
+  exports: [ParametersService],
 })
 export class ParametersModule {}

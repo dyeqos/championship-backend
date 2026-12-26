@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -14,6 +15,7 @@ import { State } from 'src/common/enums/state.enum';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { FilterTeamDto } from './dto/filter-team.dto';
+import { TeamState } from './enums/team-state.enum';
 
 @Injectable()
 export class TeamService {
@@ -31,6 +33,10 @@ export class TeamService {
 
     const championshipEntity = await this.championshipRepository.findOne({
       where: { id: championshipId, audState: State.ACTIVE },
+      relations: {
+        category: true,
+        name: true,
+      },
     });
 
     if (!championshipEntity)
@@ -113,5 +119,39 @@ export class TeamService {
 
   remove(id: number) {
     return `This action removes a #${id} team`;
+  }
+
+  async approve(id: number) {
+    const team = await this.teamRepository.findOne({
+      where: { id, audState: State.ACTIVE },
+      relations: { championship: true },
+    });
+
+    if (!team) {
+      throw new NotFoundException('El equipo no existe.');
+    }
+
+    if (team.championship.state !== ChampionshipState.DRAFT) {
+      throw new BadRequestException(
+        'Solo se pueden aprobar equipos en campeonatos en borrador.',
+      );
+    }
+
+    if (team.state === TeamState.ACTIVE) {
+      return {
+        message: 'El equipo ya está aprobado.',
+        id: team.id,
+        state: team.state,
+      };
+    }
+
+    team.state = TeamState.ACTIVE;
+    await this.teamRepository.save(team);
+
+    return {
+      message: 'Equipo aprobado correctamente.',
+      id: team.id,
+      state: team.state,
+    };
   }
 }

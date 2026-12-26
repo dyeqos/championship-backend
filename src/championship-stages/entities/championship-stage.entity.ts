@@ -46,8 +46,12 @@ export class ChampionshipStage {
   position!: number;
 
   // Cantidad de equipos que participan en esta fase.
-  @Column({ type: 'integer', nullable: true })
-  teamCount?: number | null;
+  @Column({
+    name: 'expected_team_count',
+    type: 'integer',
+    nullable: true,
+  })
+  expectedTeamCount?: number | null;
 
   // Liga o grupos.
   @Column({ type: 'integer', default: 1 })
@@ -76,22 +80,22 @@ export class ChampionshipStage {
   minTeamRestMinutes!: number;
 
   // Puntos de clasificación.
-  @Column({ type: 'integer', default: 3 })
-  winPoints!: number;
+  @Column({ type: 'integer', nullable: true })
+  winPoints?: number | null;
 
-  @Column({ type: 'integer', default: 1 })
-  drawPoints!: number;
+  @Column({ type: 'integer', nullable: true })
+  drawPoints?: number | null;
 
-  @Column({ type: 'integer', default: 0 })
-  lossPoints!: number;
+  @Column({ type: 'integer', nullable: true })
+  lossPoints?: number | null;
 
   // Resolución de empates.
   @Column({
     type: 'enum',
     enum: TieResolution,
-    default: TieResolution.DRAW,
+    nullable: true,
   })
-  tieResolution!: TieResolution;
+  tieResolution?: TieResolution | null;
 
   @Column({ type: 'integer', default: 0 })
   extraTimePeriods!: number;
