@@ -6,7 +6,7 @@ export class FilterTeamDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
-  championshipId?: number | null;
+  championshipParamName?: number | null;
 
   @IsOptional()
   @Type(() => Number)
@@ -17,4 +17,14 @@ export class FilterTeamDto {
   @Type(() => Number)
   @IsNumber()
   management?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  category?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  version?: number | null;
 }

@@ -59,4 +59,11 @@ export class ChampionshipSchedulesController {
   remove(@Param('id') id: string) {
     return this.championshipSchedulesService.remove(+id);
   }
+
+  @Get('championship/:championshipId')
+  findByChampionship(
+    @Param('championshipId', ParseIntPipe) championshipId: number,
+  ) {
+    return this.championshipSchedulesService.findByChampionship(championshipId);
+  }
 }

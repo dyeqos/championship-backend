@@ -168,6 +168,8 @@ export class ChampionshipStagesService {
       halftimeMinutes: createChampionshipStageDto.halftimeMinutes ?? 10,
       slotBufferMinutes: createChampionshipStageDto.slotBufferMinutes ?? 10,
       minTeamRestMinutes: createChampionshipStageDto.minTeamRestMinutes ?? 60,
+      minMatchesBetweenTeamMatches:
+        createChampionshipStageDto.minMatchesBetweenTeamMatches ?? 1,
 
       winPoints: isTableStage
         ? (createChampionshipStageDto.winPoints ?? 3)
@@ -296,6 +298,10 @@ export class ChampionshipStagesService {
       minTeamRestMinutes:
         updateChampionshipStageDto.minTeamRestMinutes ??
         stage.minTeamRestMinutes,
+
+      minMatchesBetweenTeamMatches:
+        updateChampionshipStageDto.minMatchesBetweenTeamMatches ??
+        stage.minMatchesBetweenTeamMatches,
 
       winPoints:
         updateChampionshipStageDto.winPoints ?? stage.winPoints ?? undefined,

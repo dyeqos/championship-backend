@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   BadRequestException,
   Injectable,
@@ -25,6 +26,7 @@ import { scheduleMatches, BusyMatch } from './tools/fixture-scheduler.tool';
 import { getMatchDurationMinutes } from './tools/fixture-duration.tool';
 import { CreateFixtureGenerationDto } from './dto/create-fixture-generation.dto';
 import { UpdateFixtureGenerationDto } from './dto/update-fixture-generation.dto';
+import { dateToString } from 'src/common/tools/utils/date.util';
 
 @Injectable()
 export class FixtureGenerationsService {
@@ -68,6 +70,39 @@ export class FixtureGenerationsService {
       if (stage.type !== StageType.LEAGUE) {
         throw new BadRequestException(
           'Por ahora solo se permite generar fases de liga.',
+        );
+      }
+      const championshipStart = dateToString(
+        stage.championship.dateInit,
+        stage.championship.timezone,
+      );
+
+      const championshipEnd = dateToString(
+        stage.championship.dateEnd,
+        stage.championship.timezone,
+      );
+
+      if (!championshipStart) {
+        throw new BadRequestException(
+          'El campeonato no tiene fecha de inicio válida.',
+        );
+      }
+
+      if (dto.startDate > dto.endDate) {
+        throw new BadRequestException(
+          'La fecha final del fixture debe ser igual o posterior a la inicial.',
+        );
+      }
+
+      if (dto.startDate < championshipStart) {
+        throw new BadRequestException(
+          `El fixture no puede iniciar antes del ${championshipStart}.`,
+        );
+      }
+
+      if (championshipEnd && dto.endDate > championshipEnd) {
+        throw new BadRequestException(
+          `El fixture no puede finalizar después del ${championshipEnd}.`,
         );
       }
 
@@ -130,6 +165,7 @@ export class FixtureGenerationsService {
         order: {
           dayOfWeek: 'ASC',
           startTime: 'ASC',
+          endTime: 'ASC',
         },
       });
 
@@ -166,7 +202,12 @@ export class FixtureGenerationsService {
         scheduledStart: m.scheduledStart!,
         scheduledEnd: m.scheduledEnd!,
       }));
+      const durationMinutes = getMatchDurationMinutes(stage);
 
+      const effectiveTeamRestMinutes = Math.max(
+        stage.minTeamRestMinutes,
+        durationMinutes * stage.minMatchesBetweenTeamMatches,
+      );
       let scheduled: ReturnType<typeof scheduleMatches>;
 
       try {
@@ -185,9 +226,9 @@ export class FixtureGenerationsService {
 
             venueParameterValues: [venueParameterValue],
 
-            durationMinutes: getMatchDurationMinutes(stage),
+            durationMinutes,
             slotBufferMinutes: stage.slotBufferMinutes,
-            minTeamRestMinutes: stage.minTeamRestMinutes,
+            minTeamRestMinutes: effectiveTeamRestMinutes,
             maxMatchesPerDay: stage.championship.maxMatchesPerDay,
           },
           busyMatches,
@@ -219,6 +260,7 @@ export class FixtureGenerationsService {
           halftimeMinutes: stage.halftimeMinutes,
           slotBufferMinutes: stage.slotBufferMinutes,
           minTeamRestMinutes: stage.minTeamRestMinutes,
+          minMatchesBetweenTeamMatches: stage.minMatchesBetweenTeamMatches,
 
           startDate: dto.startDate,
           endDate: dto.endDate,
@@ -376,6 +418,121 @@ export class FixtureGenerationsService {
       ) {
         throw new ConflictException(
           'La cancha cambió o el fixture usa el modelo anterior. Regenera el fixture.',
+        );
+      }
+
+      const teamRepo = manager.getRepository(Team);
+      const scheduleRepo = manager.getRepository(ChampionshipSchedule);
+
+      const stage = generation.stage;
+      const championship = stage.championship;
+
+      const teams = await teamRepo.find({
+        where: {
+          championship: { id: championship.id },
+          state: TeamState.ACTIVE,
+          audState: State.ACTIVE,
+        },
+        order: { id: 'ASC' },
+      });
+
+      const schedules = await scheduleRepo.find({
+        where: {
+          championship: { id: championship.id },
+          isActive: true,
+          audState: State.ACTIVE,
+        },
+        order: {
+          dayOfWeek: 'ASC',
+          startTime: 'ASC',
+          endTime: 'ASC',
+        },
+      });
+
+      const snapshot = generation.inputSnapshot;
+
+      if (
+        !isDeepStrictEqual(
+          snapshot.teamIds,
+          teams.map((team) => team.id),
+        )
+      ) {
+        throw new ConflictException(
+          'Los equipos cambiaron. Regenera el fixture.',
+        );
+      }
+
+      const currentRules = {
+        roundsPerOpponent: stage.roundsPerOpponent,
+        matchPeriods: stage.matchPeriods,
+        periodMinutes: stage.periodMinutes,
+        halftimeMinutes: stage.halftimeMinutes,
+        slotBufferMinutes: stage.slotBufferMinutes,
+        minTeamRestMinutes: stage.minTeamRestMinutes,
+        minMatchesBetweenTeamMatches: stage.minMatchesBetweenTeamMatches,
+        timezone: championship.timezone,
+        maxMatchesPerDay: championship.maxMatchesPerDay,
+      };
+
+      for (const [key, value] of Object.entries(currentRules)) {
+        if (!isDeepStrictEqual(snapshot[key], value)) {
+          throw new ConflictException(
+            'Las reglas del campeonato cambiaron. Regenera el fixture.',
+          );
+        }
+      }
+
+      const normalizeWindows = (
+        windows: {
+          dayOfWeek: number;
+          startTime: string;
+          endTime: string;
+        }[],
+      ) =>
+        windows
+          .map((w) => ({
+            dayOfWeek: w.dayOfWeek,
+            startTime: w.startTime,
+            endTime: w.endTime,
+          }))
+          .sort(
+            (a, b) =>
+              a.dayOfWeek - b.dayOfWeek ||
+              a.startTime.localeCompare(b.startTime) ||
+              a.endTime.localeCompare(b.endTime),
+          );
+
+      if (
+        !Array.isArray(snapshot.windows) ||
+        !isDeepStrictEqual(
+          normalizeWindows(snapshot.windows),
+          normalizeWindows(schedules),
+        )
+      ) {
+        throw new ConflictException(
+          'Los horarios cambiaron. Regenera el fixture.',
+        );
+      }
+
+      const championshipStart = dateToString(
+        championship.dateInit,
+        championship.timezone,
+      );
+
+      const championshipEnd = dateToString(
+        championship.dateEnd,
+        championship.timezone,
+      );
+
+      if (
+        !championshipStart ||
+        typeof snapshot.startDate !== 'string' ||
+        typeof snapshot.endDate !== 'string' ||
+        snapshot.startDate < championshipStart ||
+        (championshipEnd && snapshot.endDate > championshipEnd)
+      ) {
+        throw new ConflictException(
+          'Las fechas del fixture están fuera del campeonato. Regenera el fixture.',
         );
       }
 

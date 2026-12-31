@@ -13,4 +13,7 @@ export interface ChampionshipResponse {
   totalTeams: number;
   tags: string[];
   progress: number;
+  minTeams: number;
+  maxTeams: number | null;
+  timezone: string;
 }

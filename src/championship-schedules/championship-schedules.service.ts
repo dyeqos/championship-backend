@@ -163,4 +163,17 @@ export class ChampionshipSchedulesService {
   remove(id: number) {
     return `This action removes a #${id} championshipSchedule`;
   }
+
+  async findByChampionship(championshipId: number) {
+    return this.scheduleRepository.find({
+      where: {
+        championship: { id: championshipId },
+        audState: State.ACTIVE,
+      },
+      order: {
+        dayOfWeek: 'ASC',
+        startTime: 'ASC',
+      },
+    });
+  }
 }

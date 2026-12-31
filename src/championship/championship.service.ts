@@ -1,14 +1,16 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import {
   isDateBefore,
   stringToDate,
   isDateBeforeToday,
+  dateToString,
 } from 'src/common/tools/utils/date.util';
 import { ChampionshipMapper } from './mappers/championship.mapper';
 import { Championship } from './entities/championship.orm-entity';
@@ -53,13 +55,20 @@ export class ChampionshipService {
       this.parametersService.getValidParameter(category, ParamDomain.CATEGORY),
     ]);
 
-    const parsedDateInit = stringToDate(dateInit);
+    const timezone = createChampionshipDto.timezone ?? 'America/La_Paz';
+
+    const parsedDateInit = stringToDate(dateInit, timezone);
+
+    const parsedDateEnd = stringToDate(dateFinish ?? null, timezone);
 
     if (!parsedDateInit || Number.isNaN(parsedDateInit.getTime())) {
       throw new BadRequestException('La fecha de inicio no es válida.');
     }
 
-    if (isDateBeforeToday(parsedDateInit)) {
+    if (
+      dateToString(parsedDateInit, timezone)! <
+      dateToString(new Date(), timezone)!
+    ) {
       throw new BadRequestException(
         'La fecha de inicio no puede ser anterior al día actual.',
       );
@@ -68,28 +77,42 @@ export class ChampionshipService {
     const latest = await this.championshipRepository.findOne({
       where: {
         name: { value: name },
-        management,
         category: { value: category },
         gender,
-        audState: State.ACTIVE,
+        management,
       },
       order: { version: 'DESC' },
     });
 
     const championship = this.championshipRepository.create({
       ...rest,
+      state: ChampionshipState.DRAFT,
       name: nameParameter,
       management,
       category: categoryParameter,
-      dateEnd: dateFinish ? stringToDate(dateFinish) : null,
+      dateEnd: parsedDateEnd,
+      timezone,
       gender,
       version: (latest?.version ?? 0) + 1,
       dateInit: parsedDateInit,
     });
 
-    const saved = await this.championshipRepository.save(championship);
+    try {
+      const saved = await this.championshipRepository.save(championship);
 
-    return ChampionshipMapper.championshipToResponse(saved);
+      return ChampionshipMapper.championshipToResponse(saved);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException(
+          'Otra solicitud creó esa versión. Intenta nuevamente.',
+        );
+      }
+
+      throw error;
+    }
   }
 
   async findAll(
@@ -133,90 +156,183 @@ export class ChampionshipService {
 
   async update(
     id: number,
-    updateChampionshipDto: UpdateChampionshipDto,
+    dto: UpdateChampionshipDto,
   ): Promise<ChampionshipResponse> {
-    const championship = await this.championshipRepository.findOne({
-      where: { id, audState: State.ACTIVE },
-      relations: {
-        name: true,
-        category: true,
-      },
-    });
+    try {
+      return await this.championshipRepository.manager.transaction(
+        async (manager) => {
+          const championshipRepo = manager.getRepository(Championship);
+          const generationRepo = manager.getRepository(FixtureGeneration);
 
-    if (!championship) {
-      throw new NotFoundException('El campeonato no existe.');
-    }
+          const locked = await championshipRepo.findOne({
+            where: { id, audState: State.ACTIVE },
+            lock: { mode: 'pessimistic_write' },
+          });
 
-    if (championship.state !== ChampionshipState.DRAFT) {
-      throw new BadRequestException(
-        'Solo se pueden editar campeonatos en borrador.',
-      );
-    }
+          if (!locked) {
+            throw new NotFoundException('El campeonato no existe.');
+          }
 
-    const published = await this.generationRepository.exists({
-      where: {
-        stage: {
-          championship: { id },
+          const championship = await championshipRepo.findOneOrFail({
+            where: { id },
+            relations: {
+              name: true,
+              category: true,
+            },
+          });
+
+          if (championship.state !== ChampionshipState.DRAFT) {
+            throw new BadRequestException(
+              'Solo se pueden editar campeonatos en borrador.',
+            );
+          }
+
+          const published = await generationRepo.exists({
+            where: {
+              stage: { championship: { id } },
+              status: FixtureGenerationStatus.PUBLISHED,
+            },
+          });
+
+          if (published) {
+            throw new ConflictException(
+              'El campeonato tiene un fixture publicado. Retira su publicación antes de editarlo.',
+            );
+          }
+
+          const nameValue = dto.name ?? championship.name.value;
+          const categoryValue = dto.category ?? championship.category.value;
+          const gender = dto.gender ?? championship.gender;
+          const management = dto.management ?? championship.management;
+
+          const [name, category] = await Promise.all([
+            this.parametersService.getValidParameter(
+              nameValue,
+              ParamDomain.CHAMPIONSHIP,
+            ),
+            this.parametersService.getValidParameter(
+              categoryValue,
+              ParamDomain.CATEGORY,
+            ),
+          ]);
+
+          const minTeams = dto.minTeams ?? championship.minTeams;
+          const maxTeams = dto.maxTeams ?? championship.maxTeams;
+
+          if (maxTeams != null && maxTeams < minTeams) {
+            throw new BadRequestException(
+              'El máximo de equipos debe ser mayor o igual al mínimo.',
+            );
+          }
+
+          const timezone = dto.timezone ?? championship.timezone;
+
+          const timezoneChanged = timezone !== championship.timezone;
+
+          const dateInit =
+            dto.dateInit != null
+              ? stringToDate(dto.dateInit, timezone)
+              : timezoneChanged
+                ? stringToDate(
+                    dateToString(championship.dateInit, championship.timezone),
+                    timezone,
+                  )
+                : championship.dateInit;
+
+          const dateEnd =
+            dto.dateFinish != null
+              ? stringToDate(dto.dateFinish, timezone)
+              : timezoneChanged
+                ? stringToDate(
+                    dateToString(championship.dateEnd, championship.timezone),
+                    timezone,
+                  )
+                : championship.dateEnd;
+
+          if (!dateInit) {
+            throw new BadRequestException('La fecha de inicio es inválida.');
+          }
+
+          if (
+            dto.dateInit != null &&
+            dateToString(dateInit, timezone)! <
+              dateToString(new Date(), timezone)!
+          ) {
+            throw new BadRequestException(
+              'La fecha de inicio no puede ser anterior al día actual.',
+            );
+          }
+
+          if (dateEnd && isDateBefore(dateEnd, dateInit)) {
+            throw new BadRequestException(
+              'La fecha de fin debe ser igual o posterior al inicio.',
+            );
+          }
+
+          const identityChanged =
+            nameValue !== championship.name.value ||
+            categoryValue !== championship.category.value ||
+            gender !== championship.gender ||
+            management !== championship.management;
+
+          if (identityChanged) {
+            const latest = await championshipRepo.findOne({
+              where: {
+                name: { value: nameValue },
+                category: { value: categoryValue },
+                gender,
+                management,
+              },
+              order: { version: 'DESC' },
+            });
+
+            championship.version = (latest?.version ?? 0) + 1;
+          }
+
+          championship.name = name;
+          championship.category = category;
+          championship.gender = gender;
+          championship.management = management;
+          championship.minTeams = minTeams;
+          championship.maxTeams = maxTeams;
+          championship.dateInit = dateInit;
+          championship.dateEnd = dateEnd;
+          championship.timezone = timezone;
+
+          // Los sorteos anteriores conservan su historial.
+          await generationRepo
+            .createQueryBuilder()
+            .update(FixtureGeneration)
+            .set({ status: FixtureGenerationStatus.SUPERSEDED })
+            .where(
+              `stage_id IN (
+              SELECT id FROM championship_stages
+              WHERE championship_id = :id
+            )`,
+              { id },
+            )
+            .andWhere('status = :status', {
+              status: FixtureGenerationStatus.DRAFT,
+            })
+            .execute();
+
+          const saved = await championshipRepo.save(championship);
+
+          return ChampionshipMapper.championshipToResponse(saved);
         },
-        status: FixtureGenerationStatus.PUBLISHED,
-      },
-    });
-
-    if (published) {
-      throw new BadRequestException(
-        'El campeonato ya tiene un fixture publicado. Revisa el calendario antes de cambiar su configuración.',
       );
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException(
+          'La versión ya está ocupada. Vuelve a intentar la edición.',
+        );
+      }
+
+      throw error;
     }
-
-    const minTeams = updateChampionshipDto.minTeams ?? championship.minTeams;
-    const maxTeams = updateChampionshipDto.maxTeams ?? championship.maxTeams;
-
-    if (maxTeams != null && maxTeams < minTeams) {
-      throw new BadRequestException(
-        'El máximo de equipos debe ser mayor o igual al mínimo.',
-      );
-    }
-
-    const dateInit =
-      updateChampionshipDto.dateInit != null
-        ? stringToDate(updateChampionshipDto.dateInit)
-        : championship.dateInit;
-
-    const dateEnd =
-      updateChampionshipDto.dateFinish != null
-        ? stringToDate(updateChampionshipDto.dateFinish)
-        : championship.dateEnd;
-
-    if (!dateInit || Number.isNaN(dateInit.getTime())) {
-      throw new BadRequestException('La fecha de inicio es inválida.');
-    }
-
-    if (dateEnd && Number.isNaN(dateEnd.getTime())) {
-      throw new BadRequestException('La fecha de fin es inválida.');
-    }
-
-    if (updateChampionshipDto.dateInit != null && isDateBeforeToday(dateInit)) {
-      throw new BadRequestException(
-        'La fecha de inicio no puede ser anterior al día actual.',
-      );
-    }
-
-    if (dateEnd && isDateBefore(dateEnd, dateInit)) {
-      throw new BadRequestException(
-        'La fecha de fin debe ser igual o posterior al inicio.',
-      );
-    }
-
-    championship.minTeams = minTeams;
-    championship.maxTeams = maxTeams;
-    championship.dateInit = dateInit;
-    championship.dateEnd = dateEnd;
-    championship.timezone =
-      updateChampionshipDto.timezone ?? championship.timezone;
-
-    const saved = await this.championshipRepository.save(championship);
-
-    return ChampionshipMapper.championshipToResponse(saved);
   }
 
   remove(id: number) {

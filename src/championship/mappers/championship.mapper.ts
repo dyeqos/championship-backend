@@ -28,8 +28,8 @@ export class ChampionshipMapper {
     return {
       id: id,
       category: ParameterMapper.paramToResponse(category),
-      dateEnd: dateToString(dateEnd),
-      dateInit: dateToString(dateInit),
+      dateEnd: dateToString(dateEnd, championship.timezone),
+      dateInit: dateToString(dateInit, championship.timezone),
       gender: gender,
       management: management,
       name: ParameterMapper.paramToResponse(name),
@@ -42,9 +42,12 @@ export class ChampionshipMapper {
         'v. ' + management + '-' + numberToRoman(version),
       ],
       progress:
-        state == ChampionshipState.FINISH
+        state === ChampionshipState.FINISH
           ? 100
-          : getElapsedPercentage(dateInit, dateEnd),
+          : getElapsedPercentage(dateInit, dateEnd, championship.timezone),
+      minTeams: championship.minTeams,
+      maxTeams: championship.maxTeams ?? null,
+      timezone: championship.timezone,
     };
   }
 

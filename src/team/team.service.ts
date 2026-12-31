@@ -72,20 +72,31 @@ export class TeamService {
       'color: #007acc;',
       params,
     );
-    const { championshipId, state, management } = params;
+    const { championshipParamName, state, management, category, version } =
+      params;
     const query = this.teamRepository
       .createQueryBuilder('team')
       .leftJoinAndSelect('team.teamUser', 'teamUser')
       .leftJoinAndSelect('team.championship', 'championship')
+      .leftJoinAndSelect('championship.name', 'name')
+      .leftJoinAndSelect('championship.category', 'category')
       .leftJoinAndSelect('team.color', 'color')
       .where('team.audState = :audState', { audState: State.ACTIVE });
 
-    if (championshipId != null) {
-      query.andWhere('championship.id = :championshipId', { championshipId });
+    if (championshipParamName != null) {
+      query.andWhere('championship.name = :championshipParamName', {
+        championshipParamName,
+      });
     }
 
     if (management != null) {
       query.andWhere('championship.management = :management', { management });
+    }
+    if (category != null) {
+      query.andWhere('championship.category = :category', { category });
+    }
+    if (version != null) {
+      query.andWhere('championship.version = :version', { version });
     }
 
     if (state != null) {
@@ -102,6 +113,8 @@ export class TeamService {
       .createQueryBuilder('team')
       .leftJoinAndSelect('team.teamUser', 'teamUser')
       .leftJoinAndSelect('team.championship', 'championship')
+      .leftJoinAndSelect('championship.name', 'name')
+      .leftJoinAndSelect('championship.category', 'category')
       .leftJoinAndSelect('team.color', 'color')
       .where('team.championship = :championshipId', { championshipId })
       .andWhere('team.audState = :audState', { audState: State.ACTIVE })

@@ -1,14 +1,16 @@
 import {
+  differenceInMilliseconds,
   differenceInYears,
+  endOfDay,
+  format,
   isAfter,
   isBefore,
   isEqual,
   isValid,
-  format,
-  differenceInMilliseconds,
   parseISO,
   startOfDay,
 } from 'date-fns';
+import { TZDate, tz } from '@date-fns/tz';
 import { DATE_FORMAT } from 'src/common/constants/format.constant';
 
 type DateInput = Date | string;
@@ -63,15 +65,52 @@ export const isDateBetween = (
   return !isBefore(d, toDate(start)) && !isAfter(d, toDate(end));
 };
 
-export const dateToString = (value?: Date | null | string): string | null => {
+export const dateToString = (
+  value?: Date | null | string,
+  timezone?: string,
+): string | null => {
   if (!value) return null;
   if (typeof value === 'string') return value;
-  return format(value, DATE_FORMAT);
+
+  return timezone
+    ? format(value, DATE_FORMAT, { in: tz(timezone) })
+    : format(value, DATE_FORMAT);
 };
 
-export const stringToDate = (value: string | null): Date | null => {
+export const stringToDate = (
+  value: string | null,
+  timezone?: string,
+): Date | null => {
   if (!value) return null;
-  return toDate(value);
+
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+
+  if (!timezone || !parts) {
+    return toDate(value);
+  }
+
+  const [, year, month, day] = parts;
+
+  const date = new TZDate(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    0,
+    0,
+    0,
+    timezone,
+  );
+
+  if (
+    !isValid(date) ||
+    date.getFullYear() !== Number(year) ||
+    date.getMonth() !== Number(month) - 1 ||
+    date.getDate() !== Number(day)
+  ) {
+    throw new Error('Fecha o zona horaria inválida.');
+  }
+
+  return new Date(date.getTime());
 };
 
 export const isBeforeOrEqual = (date1: DateInput, date2: DateInput): boolean =>
@@ -83,25 +122,33 @@ export const isAfterOrEqual = (date1: DateInput, date2: DateInput): boolean =>
 export const getElapsedPercentage = (
   startDate: DateInput,
   endDate?: DateInput | null,
+  timezone?: string,
 ): number => {
   if (!endDate) return 0;
 
-  const start = toDate(startDate);
-  const end = toDate(endDate);
-  end.setHours(23, 59, 59, 999);
+  const start =
+    typeof startDate === 'string' && timezone
+      ? (stringToDate(startDate, timezone) ?? toDate(startDate))
+      : toDate(startDate);
+
+  const endInput =
+    typeof endDate === 'string' && timezone
+      ? (stringToDate(endDate, timezone) ?? toDate(endDate))
+      : toDate(endDate);
+
+  const end = timezone
+    ? endOfDay(endInput, { in: tz(timezone) })
+    : endOfDay(endInput);
+
   const now = new Date();
 
-  // Si ya llegó o pasó la fecha fin
-  if (now >= end) {
-    return 100;
-  }
-
-  // Si aún no empezó
-  if (now <= start) {
-    return 0;
-  }
+  if (now >= end) return 100;
+  if (now <= start) return 0;
 
   const totalMs = differenceInMilliseconds(end, start);
+
+  if (totalMs <= 0) return 0;
+
   const elapsedMs = differenceInMilliseconds(now, start);
 
   return Math.round((elapsedMs / totalMs) * 100);

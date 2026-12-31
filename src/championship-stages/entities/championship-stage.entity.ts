@@ -106,6 +106,9 @@ export class ChampionshipStage {
   @Column({ type: 'integer', default: 5 })
   penaltyKicks!: number;
 
+  @Column({ type: 'integer', default: 1 })
+  minMatchesBetweenTeamMatches!: number;
+
   @Column({
     type: 'smallint',
     default: State.ACTIVE,

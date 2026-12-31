@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -14,6 +15,11 @@ import { Gender } from 'src/common/enums/gender.enum';
 import { ChampionshipState } from '../enums/championshipState.enum';
 
 @Entity({ name: 'championships' })
+@Index(
+  'UQ_championship_identity_version',
+  ['name', 'category', 'gender', 'management', 'version'],
+  { unique: true },
+)
 export class Championship {
   @PrimaryGeneratedColumn({ type: 'integer' })
   id!: number;

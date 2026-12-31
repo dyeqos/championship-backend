@@ -82,6 +82,12 @@ export class CreateChampionshipStageDto {
   @Min(0)
   minTeamRestMinutes?: number;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  minMatchesBetweenTeamMatches?: number;
+
   // Puntos de clasificación
   @IsOptional()
   @Type(() => Number)
